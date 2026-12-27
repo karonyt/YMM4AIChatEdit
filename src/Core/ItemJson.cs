@@ -44,6 +44,7 @@ static class ItemJson
     public static T Build<T>(JObject spec) where T : class
     {
         var item = FromJson<T>(new JObject { ["$type"] = spec["$type"] ?? throw new EditException("$type がありません。item_template で確認してください。") });
+        if (item is TachieItem or TachieFaceItem && string.IsNullOrEmpty((string?)spec["CharacterName"])) throw new EditException("CharacterName を指定してください。キャラは get_state で確認できます。");
         Patch(item, spec);
         return item;
     }
@@ -83,9 +84,10 @@ static class ItemJson
         var contract = Resolver.ResolveContract(target.GetType()) as JsonObjectContract
             ?? throw new EditException($"{target.GetType().Name} は項目ごとの変更に対応していません。");
         var textChanged = false;
-        foreach (var entry in patch.Properties().OrderBy(p => p.Name switch { "Length" => 0, "KeyFrames" => 1, "Decorations" => 3, _ => 2 }))
+        foreach (var entry in patch.Properties().OrderBy(p => p.Name switch { "CharacterName" => -1, "Length" => 0, "KeyFrames" => 1, "Decorations" => 3, _ => 2 }))
         {
             if (entry.Name == "$type") continue;
+            if (entry.Name == "CharacterName" && SetCharacter(target, entry.Value.ToString())) continue;
             textChanged |= entry.Name is "Text" or "Serif" or "Decorations";
             var prop = contract.Properties.FirstOrDefault(x => x.PropertyName == entry.Name)
                 ?? contract.Properties.FirstOrDefault(x => x.UnderlyingName == entry.Name)
@@ -139,6 +141,17 @@ static class ItemJson
         }
         Plain(length);
         return result.ToImmutable();
+    }
+
+    static bool SetCharacter(object target, string name)
+    {
+        switch (target)
+        {
+            case TachieItem t: t.Character = Voices.Find(name); return true;
+            case TachieFaceItem f: f.Character = Voices.Find(name); return true;
+            case VoiceItem v: v.Character = Voices.Find(name); return true;
+            default: return false;
+        }
     }
 
     static bool SameType(object current, JObject json) => ((string)json["$type"]!).Split(',')[0].Trim() == current.GetType().FullName;

@@ -74,6 +74,7 @@ sealed class Transcriber(EditorHost host, MediaLibrary library, SpeechReader rea
                 var next = i + word.Length;
                 var from = i == 0 ? (p.From, 40.0) : CutPoint.Find(source, p.Times[i]);
                 var to = next >= p.Text.TrimEnd('、', '。').Length ? (p.To, 40.0) : CutPoint.Find(source, p.Times[next]);
+                if (next < p.Text.Length && word.LastIndexOf('っ') is > 0 and var stop && stop < word.Length - 1) to = CutPoint.PastStop(source, from.Item1, to);
                 var context = p.Text[Math.Max(0, i - 8)..i] + "【" + word + "】" + p.Text[next..Math.Min(p.Text.Length, next + 8)];
                 if (to.Item1 - from.Item1 > 0.06) result.Add((from.Item1, to.Item1, word, context, Math.Min(from.Item2, to.Item2) >= 10));
                 i = next;

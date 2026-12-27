@@ -87,14 +87,19 @@ sealed class EditEngine(EditorHost host)
         finally { working = false; }
     });
 
-    public Task<JObject> ApplyAsync(JArray operations) => TransactAsync(() =>
+    public Task<JObject> ApplyAsync(JArray operations) => TransactAsync(async () =>
     {
         var refs = new Dictionary<string, IItem>();
         var touched = new HashSet<IItem>();
         var deleted = 0;
         foreach (var (op, index) in operations.OfType<JObject>().Select((o, i) => (o, i)))
         {
-            try { deleted += Execute(op, refs, touched); }
+            try
+            {
+                var spoken = new List<(VoiceItem Item, JObject Set)>();
+                deleted += Execute(op, refs, touched, spoken);
+                foreach (var (voice, set) in spoken) await Voices.RefreshAsync(voice, set, host.Timeline.VideoInfo.FPS);
+            }
             catch (Exception e) { throw new EditException($"{index + 1}番目の操作（{op["op"]}）で失敗したため、全部元に戻しました: {e.Message}"); }
         }
         var alive = touched.Where(host.Timeline.Items.Contains).ToList();
@@ -106,7 +111,7 @@ sealed class EditEngine(EditorHost host)
             ["ids"] = new JArray(alive.Take(300).Select(host.IdOf)),
         };
         if (host.HiddenWarning(alive) is { } warning) result["warning"] = warning;
-        return Task.FromResult(result);
+        return result;
     });
 
     public Task<JObject> ApplyToAsync(JObject targets, Action<IItem> action) => TransactAsync(() =>
@@ -116,7 +121,7 @@ sealed class EditEngine(EditorHost host)
         return Task.FromResult(new JObject { ["changed"] = items.Count });
     });
 
-    int Execute(JObject op, Dictionary<string, IItem> refs, HashSet<IItem> touched)
+    int Execute(JObject op, Dictionary<string, IItem> refs, HashSet<IItem> touched, List<(VoiceItem Item, JObject Set)> spoken)
     {
         var timeline = host.Timeline;
         switch ((string?)op["op"])
@@ -137,6 +142,7 @@ sealed class EditEngine(EditorHost host)
                 foreach (var item in Targets(op, refs))
                 {
                     ItemJson.Patch(item, set);
+                    if (item is VoiceItem voice && Voices.Changes(set)) spoken.Add((voice, set));
                     touched.Add(item);
                 }
                 return 0;

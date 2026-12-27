@@ -11,7 +11,7 @@ namespace YMM4AIChatEdit.Core;
 
 public sealed class EditorTools(EditorHost host)
 {
-    readonly EditEngine engine = new(host) { BeforeFirstEdit = () => ProjectBackup.Save(host.RequireInfo(), Characters()) };
+    readonly EditEngine engine = new(host) { BeforeFirstEdit = () => ProjectBackup.Save(host.RequireInfo(), Voices.Characters()) };
 
     public MediaLibrary Media { get; } = new(host);
     public StyleLibrary Styles { get; } = new(host);
@@ -176,7 +176,7 @@ public sealed class EditorTools(EditorHost host)
             })),
             ["reservedLayers"] = new JArray(t.LayerSettings.Items.Where(s => (s.IsHidden || !string.IsNullOrEmpty(s.Label)) && t.Items.All(i => i.Layer != s.Layer)).OrderBy(s => s.Layer)
                 .Select(s => new JObject { ["layer"] = s.Layer, ["label"] = s.Label ?? "", ["hidden"] = s.IsHidden })),
-            ["characters"] = new JArray(Characters().Select(c => c.Name)),
+            ["characters"] = new JArray(Voices.Characters().Select(c => c.Name)),
             ["scenes"] = new JArray(info.Scenes.Timelines.Select(s => new JObject { ["id"] = s.ID.ToString(), ["name"] = s.Name })),
         };
     }
@@ -184,12 +184,6 @@ public sealed class EditorTools(EditorHost host)
     static IEnumerable<string> FontNames(string? search) => Fonts.SystemFontFamilies
         .Select(f => f.FamilyNames.TryGetValue(System.Windows.Markup.XmlLanguage.GetLanguage("ja-jp"), out var ja) ? ja : f.Source)
         .Where(n => search is null || n.Contains(search, StringComparison.OrdinalIgnoreCase)).Distinct().Order();
-
-    static IEnumerable<Character> Characters()
-    {
-        var settings = PluginLoader.Settings.FirstOrDefault(s => s.GetType().Name == "CharacterSettings");
-        return (settings?.GetType().GetProperty("Characters")?.GetValue(settings) as IEnumerable)?.OfType<Character>() ?? [];
-    }
 
     static IItem NewItem(string type)
     {
@@ -218,20 +212,15 @@ public sealed class EditorTools(EditorHost host)
     async Task<JToken> CreateVoices(JObject a) => await engine.TransactAsync<JToken>(async () =>
     {
         var info = host.RequireInfo();
-        var characters = Characters().ToList();
         int frame = (int)a["startFrame"]!, layer = (int)a["layer"]!, gap = (int?)a["gapFrames"] ?? 6;
         var made = new List<IItem>();
         foreach (var (line, index) in ((JArray)a["lines"]!).OfType<JObject>().Select((x, i) => (x, i)))
         {
             Cancel.ThrowIfCancellationRequested();
             Progress($"ボイスを作っています {index + 1}/{((JArray)a["lines"]!).Count}");
-            var name = (string)line["character"]!;
-            var character = characters.FirstOrDefault(c => c.Name == name) ?? throw new EditException($"{name} は登録されていません。使えるキャラ: {string.Join(", ", characters.Select(c => c.Name))}");
+            var character = Voices.Find((string)line["character"]!);
             var item = await VoiceItem.CreateVoiceItemAsync(character, (string)line["text"]!, [], (string?)line["reading"] ?? "");
-            await item.CreateVoiceFileAsync();
-            if (item.VoiceLength <= TimeSpan.Zero) throw new EditException($"「{(string)line["text"]!}」の音声を作れませんでした。{name} の声は {character.Voice?.API} を使っています。その音声ソフトが起動しているか、YMM4で普通に声を作れるかを確認してもらってください。");
-            var rate = Math.Max(1, item.PlaybackRate2.GetValue(0, 1, info.Timeline.VideoInfo.FPS)) / 100;
-            item.Length = Math.Max(1, (int)Math.Ceiling((item.VoiceLength.TotalSeconds / rate + item.AdditionalTime) * info.Timeline.VideoInfo.FPS));
+            await Voices.RecordAsync(item, info.Timeline.VideoInfo.FPS);
             item.Frame = frame;
             item.Layer = layer;
             made.Add(item);
