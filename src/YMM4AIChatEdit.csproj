@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>YMM4AIChatEdit</AssemblyName>
+    <RootNamespace>YMM4AIChatEdit</RootNamespace>
+    <Version>0.9.0</Version>
+    <Authors>Karon</Authors>
+    <Copyright>Copyright (c) 2026 Karon</Copyright>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <YMM4DirPath Condition="'$(YMM4DirPath)' == ''">$(USERPROFILE)\Documents\YukkuriMovieMaker_v4\</YMM4DirPath>
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="YukkuriMovieMaker" HintPath="$(YMM4DirPath)YukkuriMovieMaker.dll" Private="false" />
+    <Reference Include="YukkuriMovieMaker.Plugin" HintPath="$(YMM4DirPath)YukkuriMovieMaker.Plugin.dll" Private="false" />
+    <Reference Include="YukkuriMovieMaker.Controls" HintPath="$(YMM4DirPath)YukkuriMovieMaker.Controls.dll" Private="false" />
+    <Reference Include="NAudio.Core" HintPath="$(YMM4DirPath)NAudio.Core.dll" Private="false" />
+    <Reference Include="Whisper.net" HintPath="$(YMM4DirPath)Whisper.net.dll" Private="false" />
+    <Reference Include="SharpGen.Runtime" HintPath="$(YMM4DirPath)SharpGen.Runtime.dll" Private="false" />
+    <Reference Include="Vortice.Direct2D1" HintPath="$(YMM4DirPath)Vortice.Direct2D1.dll" Private="false" />
+    <Reference Include="Vortice.DirectX" HintPath="$(YMM4DirPath)Vortice.DirectX.dll" Private="false" />
+    <Reference Include="Vortice.DXGI" HintPath="$(YMM4DirPath)Vortice.DXGI.dll" Private="false" />
+    <Reference Include="Vortice.Mathematics" HintPath="$(YMM4DirPath)Vortice.Mathematics.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(YMM4DirPath)Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TestHooks)' != ''">
+    <Compile Include="$(TestHooks)\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Chat\Prompt.md" LogicalName="Prompt.md" />
+  </ItemGroup>
+</Project>
